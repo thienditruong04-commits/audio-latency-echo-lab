@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Audio Latency & Echo Lab</title>
+  <style>
+    :root {
+      --bg: #0c1016;
+      --panel: #141b24;
+      --panel-2: #1b2430;
+      --border: #2b384a;
+      --text: #e6edf5;
+      --muted: #93a4b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #152030 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      letter-spacing: 0.2px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .stepper {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .step-btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .step-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .question {
+      margin: 0;
+      font-size: 1.08rem;
+      line-height: 1.45;
+    }
+
+    canvas {
+      width: 100%;
+      height: 190px;
+      background: #090d12;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: block;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .control-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .control-box label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .control-box strong {
+      color: var(--text);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 15px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #061018;
+      border-color: var(--accent);
+    }
+
+    button.good {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: var(--accent-2);
+      color: #a7f3d0;
+    }
+
+    button.warn {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: var(--warn);
+      color: #fde68a;
+    }
+
+    .pad-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .pad {
+      height: 76px;
+      font-size: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .pad.hit {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent);
+    }
+
+    .feedback {
+      background: #0d131b;
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .feedback.good { border-left-color: var(--accent-2); }
+    .feedback.warn { border-left-color: var(--warn); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat .val {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat .lbl {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .footer-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>Audio Latency &amp; Echo Lab</h1>
+        <p>Test your hearing limits hands-on (headphones recommended)</p>
+      </div>
+      <div class="stepper" id="stepper"></div>
+    </header>
+
+    <main class="card" id="stage"></main>
+
+    <div class="footer-nav">
+      <button id="prevBtn">&larr; Previous</button>
+      <span id="progressText" style="color: var(--muted); font-size: 0.85rem;"></span>
+      <button class="primary" id="nextBtn">Next &rarr;</button>
+    </div>
+  </div>
+
+  <script>
+    // --- Web Audio Engine ---
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playPulse(freq = 660, duration = 0.06, gainPeak = 0.25, when = 0) {
+      const ctx = ensureAudio();
+      const t = ctx.currentTime + when;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, t + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + duration + 0.02);
+    }
+
+    function playEchoPair(delayMs = 50, decay = 0.65, repeats = 1, baseFreq = 700) {
+      playPulse(baseFreq, 0.05, 0.28, 0);
+      for (let i = 1; i <= repeats; i++) {
+        const amp = 0.28 * Math.pow(decay, i);
+        if (amp < 0.02) break;
+        playPulse(baseFreq * 0.96, 0.05, amp, (delayMs * i) / 1000);
+      }
+    }
+
+    // --- Shared State ---
+    const state = {
+      level: 0,
+      thresholdMs: null,
+      trialDelay: 35,
+      latencyMs: 120,
+      driftSamples: [],
+      roomIndex: 0,
+      roomScore: 0,
+      roomTried: 0,
+      pattern: [0, 1, 2, 1],
+      userHits: [],
+      patternAccuracy: null,
+      pulsesViz: []
+    };
+
+    const ROOMS = [
+      {
+        name: 'Carpeted living room',
+        delayMs: 28,
+        decay: 0.22,
+        repeats: 1,
+        hint: 'Fast decay, almost no lingering tail.'
+      },
+      {
+        name: 'School hallway',
+        delayMs: 85,
+        decay: 0.58,
+        repeats: 3,
+        hint: 'Hard walls create several distinct bounces.'
+      },
+      {
+        name: 'Open stadium',
+        delayMs: 175,
+        decay: 0.45,
+        repeats: 2,
+        hint: 'Longer distance means reflections come back late.'
+      }
+    ];
+
+    const LEVELS = [
+      '1. Threshold',
+      '2. Rhythm lag',
+      '3. Room ID',
+      '4. Mimic',
+      '5. Profile'
+    ];
+
+    const stageEl = document.getElementById('stage');
+    const stepperEl = document.getElementById('stepper');
+    const progressEl = document.getElementById('progressText');
+
+    function drawCanvas(mode) {
+      const canvas = document.getElementById('vizCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = '#1b2635';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 48) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+      if (mode === 'threshold') {
+        const delayPx = Math.min(w - 60, (state.trialDelay / 200) * (w - 90));
+        drawSpike(ctx, 36, h / 2, 72, '#38bdf8', 'Src');
+        drawSpike(ctx, 36 + delayPx, h / 2, 56, '#fbbf24', `+${state.trialDelay}ms`);
+      } else if (mode === 'latency') {
+        const samples = state.driftSamples.slice(-28);
+        if (samples.length > 1) {
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          samples.forEach((err, i) => {
+            const x = 24 + (i / (samples.length - 1)) * (w - 48);
+            const clamped = Math.max(-220, Math.min(220, err));
+            const y = h / 2 - (clamped / 220) * (h * 0.4);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#93a4b8';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('Timing drift (up = early, down = late)', 14, 20);
+      } else if (mode === 'room') {
+        const r = ROOMS[state.roomIndex];
+        drawSpike(ctx, 34, h / 2, 74, '#38bdf8', 'Src');
+        for (let i = 1; i <= r.repeats; i++) {
+          const x = 34 + Math.min(w - 75, i * (r.delayMs / 220) * (w * 0.55));
+          const amp = 74 * Math.pow(r.decay, i);
+          drawSpike(ctx, x, h / 2, Math.max(12, amp), '#34d399', `E${i}`);
+        }
+      } else if (mode === 'mimic') {
+        const padW = (w - 50) / 4;
+        state.pattern.forEach((note, idx) => {
+          const x = 25 + idx * padW + padW / 2;
+          const hit = state.userHits[idx];
+          ctx.fillStyle = hit === undefined ? '#2b384a' : (hit === note ? '#34d399' : '#fb7185');
+          ctx.beginPath();
+          ctx.arc(x, h / 2, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#090d12';
+          ctx.font = 'bold 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`N${note + 1}`, x, h / 2 + 5);
+        });
+        ctx.textAlign = 'left';
+      }
+    }
+
+    function drawSpike(ctx, x, midY, height, color, label) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, midY - height);
+      ctx.lineTo(x, midY + height);
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, midY - height, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '11px sans-serif';
+      ctx.fillText(label, x - 14, midY + height + 16);
+    }
+
+    function renderStepper() {
+      stepperEl.innerHTML = '';
+      LEVELS.forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'step-btn' + (idx === state.level ? ' active' : '');
+        btn.textContent = label;
+        btn.onclick = () => { state.level = idx; render(); };
+        stepperEl.appendChild(btn);
+      });
+      progressEl.textContent = `Step ${state.level + 1} / ${LEVELS.length}`;
+    }
+
+    function render() {
+      renderStepper();
+      const l = state.level;
+
+      if (l === 0) {
+        stageEl.innerHTML = `
+          <div class="meta-row"><span>EXPERIMENT 1</span><span>~2 min</span></div>
+          <h2 class="question">At how many milliseconds do your ears split one click into two?</h2>
+          <canvas id="vizCanvas"></canvas>
+          <div class="controls">
+            <div class="control-box">
+              <label><span>Delay</span><strong id="delayVal">${state.trialDelay} ms</strong></label>
+              <input id="delaySlider" type="range" min="10" max="180" step="5" value="${state.trialDelay}" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="primary" id="playBtn">Play sample</button>
+            <button id="oneBtn">Still 1 click</button>
+            <button class="good" id="twoBtn">Sounds like 2 (Lock threshold)</button>
+          </div>
+          <div class="feedback" id="fb">
+            ${state.thresholdMs
+              ? `Logged threshold: <strong>${state.thresholdMs} ms</strong>. Most people start hearing separate echoes around 35–80 ms.`
+              : 'Drag the slider or hit <strong>Play sample</strong>, then lock in the delay where the echo separates.'}
+          </div>
+        `;
+        document.getElementById('delaySlider').oninput = (e) => {
+          state.trialDelay = Number(e.target.value);
+          document.getElementById('delayVal').textContent = `${state.trialDelay} ms`;
+          drawCanvas('threshold');
+        };
+        document.getElementById('playBtn').onclick = () => {
+          playEchoPair(state.trialDelay, 0.72, 1, 740);
+          drawCanvas('threshold');
+        };
+        document.getElementById('oneBtn').onclick = () => {
+          state.trialDelay = Math.min(180, state.trialDelay + 15);
+          render();
+        };
+        document.getElementById('twoBtn').onclick = () => {
+          state.thresholdMs = state.trialDelay;
+          render();
+        };
+        drawCanvas('threshold');
+      }
+
+      if (l === 1) {
+        stageEl.innerHTML = `
+          <div class="meta-row"><span>EXPERIMENT 2</span><span>~2 min</span></div>
+          <h2 class="question">How does audio lag mess with your tapping?</h2>
+          <canvas id="vizCanvas"></canvas>
+          <div class="controls">
+            <div class="control-box">
+              <label><span>Simulated lag</span><strong id="latVal">${state.latencyMs} ms</strong></label>
+              <input id="latSlider" type="range" min="0" max="240" step="20" value="${state.latencyMs}" />
+            </div>
+          </div>
+          <div class="pad-grid">
+            ${[0, 1, 2, 3].map(i => `<button class="pad" data-note="${i}">Pad ${i + 1}<span style="font-size:0.75rem;color:var(--muted)">${[523,587,659,784][i]}Hz</span></button>`).join('')}
+          </div>
+          <div class="feedback">
+            Recorded <strong>${state.driftSamples.length}</strong> taps. Try tapping evenly at <strong>0 ms</strong>, then push it to <strong>200 ms</strong> to watch the drift curve.
+          </div>
+        `;
+        const freqs = [523, 587, 659, 784];
+        let lastHit = null;
+        document.getElementById('latSlider').oninput = (e) => {
+          state.latencyMs = Number(e.target.value);
+          document.getElementById('latVal').textContent = `${state.latencyMs} ms`;
+        };
+        document.querySelectorAll('.pad').forEach(btn => {
+          btn.onclick = () => {
+            const idx = Number(btn.dataset.note);
+            playPulse(freqs[idx], 0.08, 0.25, state.latencyMs / 1000);
+            const now = performance.now();
+            if (lastHit !== null) {
+              const gap = now - lastHit;
+              const target = 450;
+              state.driftSamples.push((gap - target) + state.latencyMs * 0.4);
+            }
+            lastHit = now;
+            btn.classList.add('hit');
+            setTimeout(() => btn.classList.remove('hit'), 140);
+            drawCanvas('latency');
+          };
+        });
+        drawCanvas('latency');
+      }
+
+      if (l === 2) {
+        const room = ROOMS[state.roomIndex];
+        stageEl.innerHTML = `
+          <div class="meta-row"><span>EXPERIMENT 3</span><span>Score: ${state.roomScore}/${state.roomTried}</span></div>
+          <h2 class="question">Listen to the clap — which space are you standing in?</h2>
+          <canvas id="vizCanvas"></canvas>
+          <div class="btn-row">
+            <button class="primary" id="clapBtn">Play clap</button>
+          </div>
+          <div class="btn-row">
+            ${ROOMS.map((r, idx) => `<button class="guessBtn" data-idx="${idx}">${r.name}</button>`).join('')}
+          </div>
+          <div class="feedback" id="roomFb">
+            Structural clue: ${room.hint}
+          </div>
+        `;
+        document.getElementById('clapBtn').onclick = () => {
+          playEchoPair(room.delayMs, room.decay, room.repeats, 620);
+          drawCanvas('room');
+        };
+        document.querySelectorAll('.guessBtn').forEach(btn => {
+          btn.onclick = () => {
+            const guess = Number(btn.dataset.idx);
+            state.roomTried += 1;
+            const fb = document.getElementById('roomFb');
+            if (guess === state.roomIndex) {
+              state.roomScore += 1;
+              fb.className = 'feedback good';
+              fb.innerHTML = `Spot on — <strong>${room.name}</strong> (${room.delayMs} ms). Loading the next room.`;
+              state.roomIndex = (state.roomIndex + 1) % ROOMS.length;
+            } else {
+              fb.className = 'feedback warn';
+              fb.innerHTML = `Not quite — that was <strong>${room.name}</strong>. Replay the clap to compare the tail.`;
+            }
+            drawCanvas('room');
+          };
+        });
+        drawCanvas('room');
+      }
+
+      if (l === 3) {
+        const freqs = [440, 554, 659, 880];
+        stageEl.innerHTML = `
+          <div class="meta-row"><span>EXPERIMENT 4</span><span>Memory + echo</span></div>
+          <h2 class="question">Hear the 4-note echoed phrase, then tap it back in order.</h2>
+          <canvas id="vizCanvas"></canvas>
+          <div class="btn-row">
+            <button class="primary" id="playSeq">Play phrase</button>
+            <button class="warn" id="clearSeq">Reset</button>
+          </div>
+          <div class="pad-grid">
+            ${[0, 1, 2, 3].map(i => `<button class="pad mimicBtn" data-note="${i}">N${i + 1}</button>`).join('')}
+          </div>
+          <div class="feedback" id="mimicFb">
+            ${state.patternAccuracy !== null
+              ? `Last accuracy: <strong>${state.patternAccuracy}%</strong>.`
+              : 'Hit <strong>Play phrase</strong> first, then tap the 4 matching notes.'}
+          </div>
+        `;
+        document.getElementById('playSeq').onclick = () => {
+          state.userHits = [];
+          state.pattern.forEach((n, idx) => {
+            playPulse(freqs[n], 0.09, 0.25, idx * 0.34);
+            playPulse(freqs[n] * 0.98, 0.06, 0.09, idx * 0.34 + 0.14);
+          });
+          drawCanvas('mimic');
+        };
+        document.getElementById('clearSeq').onclick = () => {
+          state.userHits = [];
+          drawCanvas('mimic');
+        };
+        document.querySelectorAll('.mimicBtn').forEach(btn => {
+          btn.onclick = () => {
+            if (state.userHits.length >= state.pattern.length) return;
+            const n = Number(btn.dataset.note);
+            playPulse(freqs[n], 0.09, 0.25, 0);
+            state.userHits.push(n);
+            drawCanvas('mimic');
+            if (state.userHits.length === state.pattern.length) {
+              let match = 0;
+              state.pattern.forEach((v, i) => { if (state.userHits[i] === v) match++; });
+              state.patternAccuracy = Math.round((match / state.pattern.length) * 100);
+              state.pattern = Array.from({ length: 4 }, () => Math.floor(Math.random() * 4));
+              render();
+            }
+          };
+        });
+        drawCanvas('mimic');
+      }
+
+      if (l === 4) {
+        const avgDrift = state.driftSamples.length
+          ? Math.round(state.driftSamples.reduce((a, b) => a + Math.abs(b), 0) / state.driftSamples.length)
+          : 0;
+        stageEl.innerHTML = `
+          <div class="meta-row"><span>SUMMARY</span><span>Hearing profile</span></div>
+          <h2 class="question">Results across all four experiments</h2>
+          <div class="stats">
+            <div class="stat">
+              <div class="val">${state.thresholdMs ? state.thresholdMs + ' ms' : '—'}</div>
+              <div class="lbl">Echo threshold</div>
+            </div>
+            <div class="stat">
+              <div class="val">${state.roomTried ? `${state.roomScore}/${state.roomTried}` : '—'}</div>
+              <div class="lbl">Room ID</div>
+            </div>
+            <div class="stat">
+              <div class="val">${state.patternAccuracy !== null ? state.patternAccuracy + '%' : '—'}</div>
+              <div class="lbl">Pattern recall</div>
+            </div>
+          </div>
+          <div class="feedback good">
+            Average rhythm drift under lag: <strong>${avgDrift} ms</strong>. Takeaway: <strong>latency does not just delay sound — it breaks the motor-feedback loop</strong> when you try to stay in sync.
+          </div>
+        `;
+      }
+    }
+
+    document.getElementById('prevBtn').onclick = () => {
+      state.level = Math.max(0, state.level - 1);
+      render();
+    };
+    document.getElementById('nextBtn').onclick = () => {
+      state.level = Math.min(LEVELS.length - 1, state.level + 1);
+      render();
+    };
+
+    window.addEventListener('resize', () => {
+      const modes = ['threshold', 'latency', 'room', 'mimic'];
+      if (modes[state.level]) drawCanvas(modes[state.level]);
+    });
+
+    render();
+  </script>
+</body>
+</html>
